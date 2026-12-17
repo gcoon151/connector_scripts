@@ -59,6 +59,16 @@ spec:
           spec:
             description: SatelliteConnectorSpec defines the desired state of SatelliteConnector.
             properties:
+              authMode:
+                default: ApiKey
+                description: AuthMode specifies whether to authenticate via ApiKey or TrustedProfile.
+                enum:
+                - ApiKey
+                - TrustedProfile
+                type: string
+              trustedProfileID:
+                description: TrustedProfileID is the IBM Cloud IAM Trusted Profile ID linked to the ServiceAccount.
+                type: string
               agentReplicas:
                 default: 3
                 description: 'AgentReplicas is the number of connector agents to run

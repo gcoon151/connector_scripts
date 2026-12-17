@@ -8,10 +8,10 @@ spec:
   # No API key Secret or long-lived credentials are stored in the cluster.
   authMode: TrustedProfile
 
-  # Replace with your IBM Cloud IAM Trusted Profile ID
-  # (Linked to ServiceAccount: satellite-connector-operator-controller-manager)
-  trustedProfileID: "Profile-YOUR_TRUSTED_PROFILE_ID"
+  # The IBM Cloud IAM Trusted Profile ID linked to ServiceAccount satellite-connector-operator-controller-manager
+  trustedProfileID: "Profile-aa9abbc5-53a3-4cf5-896e-4bd9ff5e60ba"
 
-  connectorName: default-connector
+  connectorName: tp-live-test
   region: us-east
+  resourceGroupID: "21afb654b2794d1c98373624f4ee2cc3"
   agentReplicas: 3
