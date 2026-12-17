@@ -1,0 +1,60 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: satellite-connector-operator-controller-manager
+  namespace: satellite-connector-operator
+  labels:
+    app.kubernetes.io/name: satellite-connector-operator
+    control-plane: controller-manager
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: satellite-connector-operator
+      control-plane: controller-manager
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: satellite-connector-operator
+        control-plane: controller-manager
+    spec:
+      serviceAccountName: satellite-connector-operator-controller-manager
+      securityContext:
+        runAsNonRoot: true
+      containers:
+      - name: manager
+        image: image-registry.openshift-image-registry.svc:5000/satellite-connector-operator/satellite-connector-operator:latest
+        imagePullPolicy: Always
+        command:
+        - /manager
+        args:
+        - --leader-elect=false
+        - --health-probe-bind-address=:8081
+        env:
+        - name: AGENT_IMAGE
+          value: "icr.io/ibm/satellite-connector/satellite-connector-agent:latest"
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - "ALL"
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: 8081
+          initialDelaySeconds: 15
+          periodSeconds: 20
+        readinessProbe:
+          httpGet:
+            path: /readyz
+            port: 8081
+          initialDelaySeconds: 5
+          periodSeconds: 10
+        resources:
+          limits:
+            cpu: 500m
+            memory: 256Mi
+          requests:
+            cpu: 50m
+            memory: 64Mi

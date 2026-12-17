@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: satellite-connector-operator-config
+  namespace: satellite-connector-operator
+data:
+  # Set to "true" to deploy an in-cluster Nginx test target (nginx-target:8080)
+  # for automated end-to-end traffic verification through the connector tunnel.
+  enableTestTarget: "true"

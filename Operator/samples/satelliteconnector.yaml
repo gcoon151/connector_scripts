@@ -1,0 +1,19 @@
+apiVersion: satellite.example.com/v1alpha1
+kind: SatelliteConnector
+metadata:
+  name: default
+  namespace: satellite-connector-operator
+spec:
+  # Name of the connector to order in IBM Cloud (optional, defaults to CR name)
+  connectorName: default-connector
+
+  # IBM Cloud region to order the connector in
+  region: us-east
+
+  # Number of in-cluster connector agent replicas to run (1 to 6, default 3)
+  agentReplicas: 3
+
+  # Secret containing the IBM Cloud IAM API key
+  apiKeySecretRef:
+    name: ibm-cloud-api-key
+    key: apikey

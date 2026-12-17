@@ -1,0 +1,7 @@
+apiVersion: image.openshift.io/v1
+kind: ImageStream
+metadata:
+  name: satellite-connector-operator
+  namespace: satellite-connector-operator
+  labels:
+    app.kubernetes.io/name: satellite-connector-operator

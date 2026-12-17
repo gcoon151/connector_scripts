@@ -1,0 +1,19 @@
+apiVersion: build.openshift.io/v1
+kind: BuildConfig
+metadata:
+  name: satellite-connector-operator
+  namespace: satellite-connector-operator
+  labels:
+    app.kubernetes.io/name: satellite-connector-operator
+spec:
+  runPolicy: Serial
+  source:
+    type: Binary
+  strategy:
+    type: Docker
+    dockerStrategy:
+      dockerfilePath: Dockerfile
+  output:
+    to:
+      kind: ImageStreamTag
+      name: satellite-connector-operator:latest
