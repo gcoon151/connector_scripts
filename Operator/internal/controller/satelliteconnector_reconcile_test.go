@@ -100,8 +100,16 @@ func keySecret() *corev1.Secret {
 
 func reconcileOnce(t *testing.T, r *SatelliteConnectorReconciler) {
 	t.Helper()
-	if _, err := r.Reconcile(context.Background(), ctrl.Request{NamespacedName: types.NamespacedName{Namespace: "ns", Name: "demo"}}); err != nil {
+	req := ctrl.Request{NamespacedName: types.NamespacedName{Namespace: "ns", Name: "demo"}}
+	if _, err := r.Reconcile(context.Background(), req); err != nil {
 		t.Fatal(err)
+	}
+	// In a live cluster, adding a finalizer updates the object and triggers a subsequent reconcile.
+	var sc satellitev1alpha1.SatelliteConnector
+	if err := r.Get(context.Background(), req.NamespacedName, &sc); err == nil && len(sc.Status.Conditions) == 0 {
+		if _, err := r.Reconcile(context.Background(), req); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 

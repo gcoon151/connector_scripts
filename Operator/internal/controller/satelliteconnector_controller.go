@@ -161,9 +161,7 @@ func (r *SatelliteConnectorReconciler) reconcile(ctx context.Context, sc *satell
 		return r.finalize(ctx, sc)
 	}
 	if controllerutil.AddFinalizer(sc, Finalizer) {
-		if err := r.Update(ctx, sc); err != nil {
-			return ctrl.Result{}, err
-		}
+		return ctrl.Result{}, r.Update(ctx, sc)
 	}
 
 	// 1. Authentication credentials (API key Secret or Secrets Manager auto-rotated key).
@@ -275,10 +273,7 @@ func (r *SatelliteConnectorReconciler) ensureConnector(ctx context.Context, sc *
 			setCond(sc, satellitev1alpha1.ConditionConnectorReady, metav1.ConditionFalse, "LookupFailed", ferr.Error())
 			return ctrl.Result{RequeueAfter: retryAfterError}, true, nil
 		}
-		// Persist the ID right away so a crash cannot lead to a second order.
-		if uerr := r.Status().Update(ctx, sc); uerr != nil {
-			return ctrl.Result{}, true, uerr
-		}
+		// Persist the ID in memory; the outer Reconcile loop persists status changes at the end.
 	}
 	setCond(sc, satellitev1alpha1.ConditionConnectorReady, metav1.ConditionTrue, "ConnectorOrdered",
 		fmt.Sprintf("Connector %q exists in IBM Cloud.", connectorName(sc)))

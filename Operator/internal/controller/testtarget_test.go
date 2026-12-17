@@ -70,10 +70,7 @@ func TestTestTargetEnabledByConfigMap(t *testing.T) {
 	}
 	r, cl := newReconciler(t, &fakeIBM{}, sc, sec, cm)
 
-	_, err := r.Reconcile(ctx, ctrl.Request{NamespacedName: types.NamespacedName{Namespace: "ns", Name: "demo"}})
-	if err != nil {
-		t.Fatalf("Reconcile failed: %v", err)
-	}
+	reconcileOnce(t, r)
 
 	var dep appsv1.Deployment
 	if err := cl.Get(ctx, types.NamespacedName{Namespace: "ns", Name: "nginx-target"}, &dep); err != nil {
