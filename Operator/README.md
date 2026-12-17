@@ -144,6 +144,18 @@ Status:
 
 ---
 
+## Enterprise Authentication Modes (Branches)
+
+This repository maintains dedicated feature branches for advanced enterprise authentication architectures:
+
+| Branch | Auth Mode | Description | Documentation |
+|---|---|---|---|
+| **`main`** | **Kubernetes Secret (`ApiKey`)** | Standard onboarding using a Kubernetes API key Secret (`ibm-cloud-api-key`). Simple, self-contained, and guided. | [README.md](README.md) |
+| **`feature/trusted-profile-auth`** | **IAM Trusted Profile (`TrustedProfile`)** | **Zero-secret operation:** Exchanging in-cluster OpenShift ServiceAccount JWT tokens (`ROKS_SA` / `IKS_SA`) directly with IAM. No Secrets or long-lived API keys in etcd. | [TRUSTED_PROFILES.md](https://github.com/gcoon151/connector_scripts/blob/feature/trusted-profile-auth/Operator/TRUSTED_PROFILES.md) |
+| **`feature/secrets-manager-auth`** | **Secrets Manager (`SecretsManager`)** | Dynamic retrieval and auto-rotation of API keys from IBM Cloud Secrets Manager API v2 with automatic operator re-authentication upon rotation. | [SECRETS_MANAGER.md](https://github.com/gcoon151/connector_scripts/blob/feature/secrets-manager-auth/Operator/SECRETS_MANAGER.md) |
+
+---
+
 ## Optional: In-Cluster Test Target
 
 To verify end-to-end traffic flow through the tunnel without deploying custom apps, enable the test target via ConfigMap:
