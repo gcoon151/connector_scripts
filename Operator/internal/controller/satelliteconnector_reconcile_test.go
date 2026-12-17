@@ -42,6 +42,7 @@ func (f *fakeIBM) Remove(_ context.Context, id string) error {
 }
 
 func (f *fakeIBM) Authenticate(context.Context, string) error { return f.authErr }
+func (f *fakeIBM) AuthenticateWithCRToken(context.Context, string, string) error { return f.authErr }
 func (f *fakeIBM) Create(_ context.Context, name string) (ibmcloud.Connector, error) {
 	f.creates++
 	c := ibmcloud.Connector{ID: "id-" + name, Name: name, State: "CREATED"}

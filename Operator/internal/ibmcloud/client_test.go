@@ -25,6 +25,16 @@ func newFake(t *testing.T, handler func(q string, vars map[string]any, r *http.R
 	mux := http.NewServeMux()
 	mux.HandleFunc("/identity/token", func(w http.ResponseWriter, r *http.Request) {
 		_ = r.ParseForm()
+		grantType := r.Form.Get("grant_type")
+		if grantType == "urn:ibm:params:oauth:grant-type:cr-token" {
+			if r.Form.Get("cr_token") == "valid-cr-token" && r.Form.Get("profile_id") == "Profile-123" {
+				_ = json.NewEncoder(w).Encode(map[string]any{"access_token": fakeJWT("acct123"), "expires_in": 3600})
+				return
+			}
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = io.WriteString(w, `{"errorMessage":"Invalid CR token or profile ID"}`)
+			return
+		}
 		if r.Form.Get("apikey") != testKey {
 			w.WriteHeader(http.StatusBadRequest)
 			_, _ = io.WriteString(w, `{"errorMessage":"Provided API key could not be found"}`)
@@ -62,6 +72,19 @@ func TestAuthenticateSetsAccountAndRejectsBadKey(t *testing.T) {
 	}
 	if strings.Contains(err.Error(), "wrong-key-value") {
 		t.Fatal("error leaks the API key")
+	}
+}
+
+func TestAuthenticateWithCRToken(t *testing.T) {
+	c := newFake(t, func(string, map[string]any, *http.Request) any { return nil })
+	if err := c.AuthenticateWithCRToken(context.Background(), "valid-cr-token", "Profile-123"); err != nil {
+		t.Fatalf("expected successful cr-token auth: %v", err)
+	}
+	if c.AccountID() != "acct123" {
+		t.Fatalf("account = %q, want acct123", c.AccountID())
+	}
+	if err := c.AuthenticateWithCRToken(context.Background(), "invalid-token", "Profile-123"); err == nil {
+		t.Fatal("expected error for invalid cr-token")
 	}
 }
 

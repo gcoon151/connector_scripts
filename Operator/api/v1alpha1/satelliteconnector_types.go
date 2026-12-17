@@ -44,10 +44,33 @@ type SecretKeyRef struct {
 	Key string `json:"key,omitempty"`
 }
 
+// AuthMode specifies the authentication mechanism used to access IBM Cloud APIs.
+// +kubebuilder:validation:Enum=ApiKey;TrustedProfile
+type AuthMode string
+
+const (
+	// AuthModeApiKey uses an IBM Cloud API key supplied via a Kubernetes Secret.
+	AuthModeApiKey AuthMode = "ApiKey"
+	// AuthModeTrustedProfile uses an IAM Trusted Profile compute resource link (ROKS_SA / IKS_SA)
+	// and projects the in-cluster ServiceAccount token, requiring zero Secrets in etcd.
+	AuthModeTrustedProfile AuthMode = "TrustedProfile"
+)
+
 // SatelliteConnectorSpec defines the desired state of SatelliteConnector.
 type SatelliteConnectorSpec struct {
+	// AuthMode determines whether to authenticate via an API Key Secret or IAM Trusted Profile compute resource link.
+	// Defaults to ApiKey.
+	// +kubebuilder:default=ApiKey
+	// +optional
+	AuthMode AuthMode `json:"authMode,omitempty"`
+
+	// TrustedProfileID is the IBM Cloud IAM Trusted Profile ID (e.g. Profile-25a21599-...) linked to the
+	// operator's ServiceAccount via an IAM compute resource link. Required when authMode is TrustedProfile.
+	// +optional
+	TrustedProfileID string `json:"trustedProfileID,omitempty"`
+
 	// APIKeySecretRef references the Secret holding the IBM Cloud API key used to order the
-	// connector and to run the agents. The key itself is never stored in this resource.
+	// connector and to run the agents. Required when authMode is ApiKey.
 	// +optional
 	APIKeySecretRef SecretKeyRef `json:"apiKeySecretRef,omitempty"`
 

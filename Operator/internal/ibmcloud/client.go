@@ -115,6 +115,49 @@ func (c *Client) Authenticate(ctx context.Context, apiKey string) error {
 	return nil
 }
 
+// AuthenticateWithCRToken exchanges a Kubernetes/OpenShift projected Service Account token (cr_token)
+// and an IAM Trusted Profile ID for an IAM access token.
+func (c *Client) AuthenticateWithCRToken(ctx context.Context, crToken, profileID string) error {
+	form := url.Values{}
+	form.Set("grant_type", "urn:ibm:params:oauth:grant-type:cr-token")
+	form.Set("cr_token", crToken)
+	form.Set("profile_id", profileID)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.IAMURL+"/identity/token", strings.NewReader(form.Encode()))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Accept", "application/json")
+	resp, err := c.HTTP.Do(req)
+	if err != nil {
+		return fmt.Errorf("IAM cr-token request failed: %w", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if resp.StatusCode != http.StatusOK {
+		msg := fmt.Sprintf("IAM cr-token request returned HTTP %d: %s", resp.StatusCode, truncate(string(body), 300))
+		if resp.StatusCode == http.StatusBadRequest || resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
+			return fmt.Errorf("%w: %s", ErrInvalidKey, msg)
+		}
+		return errors.New(msg)
+	}
+	var tr struct {
+		AccessToken string `json:"access_token"`
+		ExpiresIn   int    `json:"expires_in"`
+	}
+	if err := json.Unmarshal(body, &tr); err != nil || tr.AccessToken == "" {
+		return errors.New("IAM cr-token response had no access_token")
+	}
+	acct, err := accountFromToken(tr.AccessToken)
+	if err != nil {
+		return err
+	}
+	c.token = tr.AccessToken
+	c.accountID = acct
+	c.expiry = time.Now().Add(time.Duration(tr.ExpiresIn) * time.Second)
+	return nil
+}
+
 // AccountID is the IBM Cloud account the API key belongs to (valid after Authenticate).
 func (c *Client) AccountID() string { return c.accountID }
 

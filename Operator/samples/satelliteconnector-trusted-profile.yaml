@@ -1,0 +1,17 @@
+apiVersion: satellite.example.com/v1alpha1
+kind: SatelliteConnector
+metadata:
+  name: default
+  namespace: satellite-connector-operator
+spec:
+  # Enable IAM Trusted Profile compute resource authentication (ROKS_SA / IKS_SA)
+  # No API key Secret or long-lived credentials are stored in the cluster.
+  authMode: TrustedProfile
+
+  # Replace with your IBM Cloud IAM Trusted Profile ID
+  # (Linked to ServiceAccount: satellite-connector-operator-controller-manager)
+  trustedProfileID: "Profile-YOUR_TRUSTED_PROFILE_ID"
+
+  connectorName: default-connector
+  region: us-east
+  agentReplicas: 3

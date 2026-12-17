@@ -21,6 +21,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"strings"
 	"time"
 
@@ -84,6 +85,7 @@ const (
 // IBMClient is the part of the IBM Cloud client the reconciler uses (a seam for tests).
 type IBMClient interface {
 	Authenticate(ctx context.Context, apiKey string) error
+	AuthenticateWithCRToken(ctx context.Context, crToken, profileID string) error
 	Create(ctx context.Context, name string) (ibmcloud.Connector, error)
 	Remove(ctx context.Context, id string) error
 	Get(ctx context.Context, id string) (ibmcloud.Connector, error)
@@ -165,25 +167,29 @@ func (r *SatelliteConnectorReconciler) reconcile(ctx context.Context, sc *satell
 		}
 	}
 
-	// 1. The API key. Never copied into status, events or logs.
-	apiKey, problem, err := r.readAPIKey(ctx, sc)
+	// 1. Authentication credentials (API key Secret or in-cluster TrustedProfile SA token).
+	apiKey, problem, err := r.readCredentials(ctx, sc)
 	if err != nil {
 		return ctrl.Result{}, err
 	}
 	if problem != "" {
 		hint := HintOrderConnector
-		connectorMsg := "No connector is ordered until an API key is available."
+		connectorMsg := "No connector is ordered until valid credentials are available."
 		if sc.Spec.ConnectorID != "" {
 			hint = HintExistingConnector
-			connectorMsg = "Using the connector given in spec.connectorID; agents start once an API key is available."
+			connectorMsg = "Using the connector given in spec.connectorID; agents start once credentials are valid."
 		}
-		setCond(sc, satellitev1alpha1.ConditionAPIKeyPresent, metav1.ConditionFalse, "APIKeyMissing", problem+"\n"+hint+"\n"+howToCreateKey(sc))
-		setCond(sc, satellitev1alpha1.ConditionAPIKeyValid, metav1.ConditionUnknown, "NoAPIKey", "Cannot check the key: there is none yet.")
-		setCond(sc, satellitev1alpha1.ConditionConnectorReady, metav1.ConditionFalse, "WaitingForAPIKey", connectorMsg)
-		setCond(sc, satellitev1alpha1.ConditionAgentsReady, metav1.ConditionFalse, "WaitingForAPIKey", "Agents are not started until a connector exists.")
-		return ctrl.Result{}, nil // the Secret watch triggers the next reconcile
+		setCond(sc, satellitev1alpha1.ConditionAPIKeyPresent, metav1.ConditionFalse, "CredentialsMissing", problem+"\n"+hint+"\n"+howToCreateKey(sc))
+		setCond(sc, satellitev1alpha1.ConditionAPIKeyValid, metav1.ConditionUnknown, "NoCredentials", "Cannot check credentials: none available yet.")
+		setCond(sc, satellitev1alpha1.ConditionConnectorReady, metav1.ConditionFalse, "WaitingForCredentials", connectorMsg)
+		setCond(sc, satellitev1alpha1.ConditionAgentsReady, metav1.ConditionFalse, "WaitingForCredentials", "Agents are not started until credentials and connector exist.")
+		return ctrl.Result{}, nil
 	}
-	setCond(sc, satellitev1alpha1.ConditionAPIKeyPresent, metav1.ConditionTrue, "APIKeyFound", "API key Secret found.")
+	if sc.Spec.AuthMode == satellitev1alpha1.AuthModeTrustedProfile {
+		setCond(sc, satellitev1alpha1.ConditionAPIKeyPresent, metav1.ConditionTrue, "TrustedProfileConfigured", "IAM Trusted Profile ID configured and in-cluster ServiceAccount token found.")
+	} else {
+		setCond(sc, satellitev1alpha1.ConditionAPIKeyPresent, metav1.ConditionTrue, "APIKeyFound", "API key Secret found.")
+	}
 
 	// 2. The connector. A connector ID given in the spec wins and nothing is ordered. Otherwise it is
 	// idempotent: status ID first, then lookup by name, then create.
@@ -362,13 +368,36 @@ func (r *SatelliteConnectorReconciler) readAPIKey(ctx context.Context, sc *satel
 	return string(v), "", nil
 }
 
-func (r *SatelliteConnectorReconciler) authenticated(ctx context.Context, sc *satellitev1alpha1.SatelliteConnector, apiKey string) (IBMClient, error) {
+// readCredentials reads either the API key from the Secret or the in-cluster ServiceAccount token for TrustedProfile auth.
+func (r *SatelliteConnectorReconciler) readCredentials(ctx context.Context, sc *satellitev1alpha1.SatelliteConnector) (key, problem string, err error) {
+	if sc.Spec.AuthMode == satellitev1alpha1.AuthModeTrustedProfile {
+		if sc.Spec.TrustedProfileID == "" {
+			return "", "spec.authMode is 'TrustedProfile' but spec.trustedProfileID is empty. Set your IAM Trusted Profile ID (e.g. Profile-...).", nil
+		}
+		tokenBytes, terr := os.ReadFile("/var/run/secrets/kubernetes.io/serviceaccount/token")
+		if terr != nil {
+			return "", fmt.Sprintf("Could not read in-cluster projected ServiceAccount token for TrustedProfile authentication: %v", terr), nil
+		}
+		return string(tokenBytes), "", nil
+	}
+
+	// Default: ApiKey mode from Secret
+	return r.readAPIKey(ctx, sc)
+}
+
+func (r *SatelliteConnectorReconciler) authenticated(ctx context.Context, sc *satellitev1alpha1.SatelliteConnector, cred string) (IBMClient, error) {
 	newClient := r.NewIBMClient
 	if newClient == nil {
 		newClient = func(region, rg string) IBMClient { return ibmcloud.New(region, rg) }
 	}
 	ibm := newClient(sc.Spec.Region, sc.Spec.ResourceGroupID)
-	if err := ibm.Authenticate(ctx, apiKey); err != nil {
+	if sc.Spec.AuthMode == satellitev1alpha1.AuthModeTrustedProfile {
+		if err := ibm.AuthenticateWithCRToken(ctx, cred, sc.Spec.TrustedProfileID); err != nil {
+			return nil, err
+		}
+		return ibm, nil
+	}
+	if err := ibm.Authenticate(ctx, cred); err != nil {
 		return nil, err
 	}
 	return ibm, nil
