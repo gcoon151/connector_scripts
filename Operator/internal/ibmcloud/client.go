@@ -270,10 +270,6 @@ func (c *Client) ensureResourceGroup(ctx context.Context) error {
 			return nil
 		}
 	}
-	if len(out.Resources) > 0 {
-		c.ResourceGroupID = out.Resources[0].ID
-		return nil
-	}
 	return errors.New("no default resource group found in the account; set spec.resourceGroupID")
 }
 
