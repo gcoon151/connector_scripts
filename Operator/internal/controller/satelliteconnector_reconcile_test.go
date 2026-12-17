@@ -42,6 +42,9 @@ func (f *fakeIBM) Remove(_ context.Context, id string) error {
 }
 
 func (f *fakeIBM) Authenticate(context.Context, string) error { return f.authErr }
+func (f *fakeIBM) GetSecretsManagerSecret(context.Context, string, string, string) (string, error) {
+	return "sm-secret-payload", nil
+}
 func (f *fakeIBM) Create(_ context.Context, name string) (ibmcloud.Connector, error) {
 	f.creates++
 	c := ibmcloud.Connector{ID: "id-" + name, Name: name, State: "CREATED"}

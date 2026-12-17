@@ -148,3 +148,23 @@ func TestRemoveSendsMutationWithID(t *testing.T) {
 		t.Fatalf("query=%q input=%v", q, in)
 	}
 }
+
+func TestGetSecretsManagerSecret(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !strings.Contains(r.URL.Path, "/api/v2/secrets/sec-123") {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"secret": map[string]any{"payload": "managed-api-key-from-sm"},
+		})
+	}))
+	t.Cleanup(srv.Close)
+
+	c := New("us-east", "rg1")
+	c.HTTP = srv.Client()
+	val, err := c.GetSecretsManagerSecret(context.Background(), srv.URL, "sec-123", "dummy-token")
+	if err != nil || val != "managed-api-key-from-sm" {
+		t.Fatalf("got val=%q err=%v", val, err)
+	}
+}

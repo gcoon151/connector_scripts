@@ -115,6 +115,57 @@ func (c *Client) Authenticate(ctx context.Context, apiKey string) error {
 	return nil
 }
 
+// GetSecretsManagerSecret fetches a secret payload or dynamic IAM api_key from IBM Cloud Secrets Manager v2 REST API.
+func (c *Client) GetSecretsManagerSecret(ctx context.Context, instanceURL, secretID, token string) (string, error) {
+	url := strings.TrimRight(instanceURL, "/") + "/api/v2/secrets/" + secretID
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Accept", "application/json")
+	resp, err := c.HTTP.Do(req)
+	if err != nil {
+		return "", fmt.Errorf("Secrets Manager request failed: %w", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if resp.StatusCode != http.StatusOK {
+		return "", errors.New(fmt.Sprintf("Secrets Manager returned HTTP %d: %s", resp.StatusCode, truncate(string(body), 200)))
+	}
+	var res struct {
+		Secret struct {
+			Payload string `json:"payload"`
+			ApiKey  string `json:"api_key"`
+		} `json:"secret"`
+		Resources []struct {
+			SecretData struct {
+				Payload string `json:"payload"`
+				ApiKey  string `json:"api_key"`
+			} `json:"secret_data"`
+		} `json:"resources"`
+	}
+	_ = json.Unmarshal(body, &res)
+	if res.Secret.Payload != "" {
+		return res.Secret.Payload, nil
+	}
+	if res.Secret.ApiKey != "" {
+		return res.Secret.ApiKey, nil
+	}
+	if len(res.Resources) > 0 {
+		if res.Resources[0].SecretData.Payload != "" {
+			return res.Resources[0].SecretData.Payload, nil
+		}
+		if res.Resources[0].SecretData.ApiKey != "" {
+			return res.Resources[0].SecretData.ApiKey, nil
+		}
+	}
+	return "", errors.New("could not find secret payload or api_key in Secrets Manager response")
+}
+
+// Token returns the cached IAM access token.
+func (c *Client) Token() string { return c.token }
+
 // AccountID is the IBM Cloud account the API key belongs to (valid after Authenticate).
 func (c *Client) AccountID() string { return c.accountID }
 

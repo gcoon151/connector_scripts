@@ -44,10 +44,45 @@ type SecretKeyRef struct {
 	Key string `json:"key,omitempty"`
 }
 
+// AuthMode specifies the authentication mechanism used to access IBM Cloud APIs.
+// +kubebuilder:validation:Enum=ApiKey;SecretsManager
+type AuthMode string
+
+const (
+	// AuthModeApiKey uses an IBM Cloud API key supplied via a Kubernetes Secret.
+	AuthModeApiKey AuthMode = "ApiKey"
+	// AuthModeSecretsManager dynamically fetches and auto-rotates credentials from IBM Cloud Secrets Manager.
+	AuthModeSecretsManager AuthMode = "SecretsManager"
+)
+
+// SecretsManagerSpec defines configuration for fetching auto-rotating keys from IBM Cloud Secrets Manager.
+type SecretsManagerSpec struct {
+	// InstanceURL is the Secrets Manager instance endpoint (e.g. https://<GUID>.<region>.secrets-manager.appdomain.cloud).
+	InstanceURL string `json:"instanceURL,omitempty"`
+
+	// SecretID is the GUID of the secret in Secrets Manager (arbitrary or dynamic IAM credential).
+	SecretID string `json:"secretID,omitempty"`
+
+	// BootstrapAPIKeySecretRef references a minimal read-only bootstrap key used to query Secrets Manager.
+	// +optional
+	BootstrapAPIKeySecretRef SecretKeyRef `json:"bootstrapAPIKeySecretRef,omitempty"`
+}
+
 // SatelliteConnectorSpec defines the desired state of SatelliteConnector.
 type SatelliteConnectorSpec struct {
+	// AuthMode determines whether to authenticate via a static Secret or IBM Cloud Secrets Manager.
+	// Defaults to ApiKey.
+	// +kubebuilder:default=ApiKey
+	// +optional
+	AuthMode AuthMode `json:"authMode,omitempty"`
+
+	// SecretsManager specifies the Secrets Manager instance and secret ID for dynamic auto-rotating credentials.
+	// Required when authMode is SecretsManager.
+	// +optional
+	SecretsManager SecretsManagerSpec `json:"secretsManager,omitempty"`
+
 	// APIKeySecretRef references the Secret holding the IBM Cloud API key used to order the
-	// connector and to run the agents. The key itself is never stored in this resource.
+	// connector and to run the agents. Required when authMode is ApiKey.
 	// +optional
 	APIKeySecretRef SecretKeyRef `json:"apiKeySecretRef,omitempty"`
 
