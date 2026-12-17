@@ -19,6 +19,8 @@ The operator continuously monitors and reports status across all 4 stages:
 3. **Domain 3 (Agents):** Deploys and manages the in-cluster connector agent workload pods.
 4. **Domain 4 (Traffic):** Scans agent flowlogs to verify live traffic routing through the tunnel.
 
+> For an architectural overview and step-by-step diagrammed walkthrough, see [**`flow.md`**](flow.md).
+
 ---
 
 ## Prerequisites
